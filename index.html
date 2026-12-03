@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lily of the Valley</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,400&family=Inter:wght@300;400&display=swap');
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: #030504;
+      color: #f3f8f4;
+      font-family: 'Inter', sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+
+    .ui-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      align-items: center;
+      padding: 2.2rem 1.5rem;
+    }
+
+    .header-note {
+      text-align: center;
+    }
+
+    .header-note h1 {
+      font-family: 'Cormorant Garamond', serif;
+      font-weight: 500;
+      font-size: clamp(1.65rem, 4vw, 2.55rem);
+      letter-spacing: 0.04em;
+      color: #f6fff8;
+      text-shadow: 0 0 28px rgba(185, 248, 204, 0.4);
+    }
+
+    .header-note p {
+      margin-top: 0.4rem;
+      font-size: clamp(0.82rem, 1.8vw, 0.96rem);
+      font-weight: 300;
+      color: rgba(235, 247, 238, 0.72);
+      letter-spacing: 0.05em;
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="ui-overlay">
+    <div class="header-note">
+      <!-- Customize your title & message below -->
+      <h1>Flowers For You, My Love!</h1>
+      <p>I Love You!</p>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const container = document.getElementById('canvas-container');
+
+    // 1. Scene, Camera & Renderer Setup
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x030504, 0.022);
+
+    const camera = new THREE.PerspectiveCamera(
+      52,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      200
+    );
+    camera.position.set(0, 1.2, 16.5);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setClearColor(0x030504, 1);
+    container.appendChild(renderer.domElement);
+
+    // 2. OrbitControls for 360 Rotation, Zoom & Pan
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 0.3, 0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.055;
+    controls.minDistance = 0.5;
+    controls.maxDistance = 42;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.65;
+
+    controls.addEventListener('start', () => {
+      controls.autoRotate = false;
+    });
+
+    // Soft circular glow sprite texture
+    function createGlowSprite() {
+      const c = document.createElement('canvas');
+      c.width = 64;
+      c.height = 64;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+      grad.addColorStop(0.35, 'rgba(255, 255, 255, 0.78)');
+      grad.addColorStop(0.7, 'rgba(255, 255, 255, 0.18)');
+      grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(c);
+    }
+
+    // 3. Static 3D Lily of the Valley Bouquet Builder
+    const positions = [];
+    const colors = [];
+
+    function addPoint(x, y, z, hexColor, jitter = 0.03) {
+      positions.push(
+        x + (Math.random() - 0.5) * jitter,
+        y + (Math.random() - 0.5) * jitter,
+        z + (Math.random() - 0.5) * jitter
+      );
+
+      const c = new THREE.Color(hexColor);
+      colors.push(c.r, c.g, c.b);
+    }
+
+    // 3D Nodding Bell Floret
+    function buildBell3D(bx, by, bz, outwardDir, scale, isBud) {
+      const up = new THREE.Vector3(0, -1, 0);
+      const tiltAxis = new THREE.Vector3(-outwardDir.z, 0, outwardDir.x).normalize();
+      const quat = new THREE.Quaternion().setFromAxisAngle(tiltAxis, 0.42);
+      const bellAxis = up.clone().applyQuaternion(quat).normalize();
+
+      const tangent = new THREE.Vector3(1, 0, 0);
+      if (Math.abs(bellAxis.dot(tangent)) > 0.9) tangent.set(0, 0, 1);
+      const u = new THREE.Vector3().crossVectors(bellAxis, tangent).normalize();
+      const v = new THREE.Vector3().crossVectors(bellAxis, u).normalize();
+
+      // Green calyx cap
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const rad = 0.14 * scale;
+        const p = new THREE.Vector3(bx, by, bz)
+          .addScaledVector(u, Math.cos(a) * rad)
+          .addScaledVector(v, Math.sin(a) * rad);
+        addPoint(p.x, p.y, p.z, 0x56a352, 0.02);
+      }
+
+      if (isBud) {
+        const rings = 7;
+        for (let r = 0; r <= rings; r++) {
+          const t = r / rings;
+          const rad = Math.sin(t * Math.PI) * 0.24 * scale;
+          const depth = t * 0.44 * scale;
+          const segs = Math.max(6, Math.floor(rad * 45));
+          for (let s = 0; s < segs; s++) {
+            const a = (s / segs) * Math.PI * 2;
+            const p = new THREE.Vector3(bx, by, bz)
+              .addScaledVector(bellAxis, depth)
+              .addScaledVector(u, Math.cos(a) * rad)
+              .addScaledVector(v, Math.sin(a) * rad);
+            const col = t < 0.35 ? 0x99d192 : 0xeaf7ec;
+            addPoint(p.x, p.y, p.z, col, 0.018);
+          }
+        }
+        return;
+      }
+
+      // Open 3D Scalloped Bell Corolla
+      const rings = 11;
+      for (let r = 0; r <= rings; r++) {
+        const t = r / rings;
+        const baseRadius = (0.12 + Math.sin(t * Math.PI * 0.68) * 0.36) * scale;
+        const depth = t * 0.66 * scale;
+        const segs = 22;
+
+        for (let s = 0; s < segs; s++) {
+          const a = (s / segs) * Math.PI * 2;
+          const lobe = t > 0.72 ? Math.cos(a * 6) * 0.045 * scale * ((t - 0.72) / 0.28) : 0;
+          const rad = baseRadius + lobe;
+
+          const p = new THREE.Vector3(bx, by, bz)
+            .addScaledVector(bellAxis, depth + lobe * 0.6)
+            .addScaledVector(u, Math.cos(a) * rad)
+            .addScaledVector(v, Math.sin(a) * rad);
+
+          const col = t < 0.25 ? 0xd5eed9 : t > 0.85 ? 0xffffff : 0xf3faf5;
+          addPoint(p.x, p.y, p.z, col, 0.02);
+        }
+      }
+
+      // Inner Golden-Yellow Stamens
+      for (let st = 0; st < 6; st++) {
+        const a = (st / 6) * Math.PI * 2;
+        const rad = 0.13 * scale;
+        const p = new THREE.Vector3(bx, by, bz)
+          .addScaledVector(bellAxis, 0.46 * scale)
+          .addScaledVector(u, Math.cos(a) * rad)
+          .addScaledVector(v, Math.sin(a) * rad);
+        addPoint(p.x, p.y, p.z, 0xf2e679, 0.015);
+      }
+    }
+
+    // 3D Broad Lance-Shaped Leaf
+    function buildLeaf3D(basePos, midPos, tipPos, maxWidth) {
+      const curve = new THREE.QuadraticBezierCurve3(basePos, midPos, tipPos);
+      const lengthSteps = 34;
+
+      for (let i = 0; i <= lengthSteps; i++) {
+        const t = i / lengthSteps;
+        const center = curve.getPoint(t);
+        const tangent = curve.getTangent(t).normalize();
+        const side = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize();
+        const normal = new THREE.Vector3().crossVectors(tangent, side).normalize();
+
+        const widthProfile = Math.sin(t * Math.PI) * maxWidth;
+        const widthSteps = Math.max(3, Math.floor(widthProfile * 14));
+
+        for (let w = -widthSteps; w <= widthSteps; w++) {
+          const wf = w / widthSteps;
+          const cup = (1 - wf * wf) * 0.18 * widthProfile;
+
+          const p = center
+            .clone()
+            .addScaledVector(side, wf * widthProfile)
+            .addScaledVector(normal, cup);
+
+          const isVein = Math.abs(wf) < 0.14;
+          const col = isVein
+            ? 0x7bc977
+            : t < 0.3
+            ? 0x1e5428
+            : t < 0.7
+            ? 0x337d3d
+            : 0x56a858;
+
+          addPoint(p.x, p.y, p.z, col, 0.025);
+        }
+      }
+    }
+
+    // Arching Raceme Stem with Cascading 3D Bells
+    function buildFlowerSpray3D(base, ctrl, tip, bellCount) {
+      const curve = new THREE.QuadraticBezierCurve3(base, ctrl, tip);
+      const stemSteps = 55;
+
+      for (let i = 0; i <= stemSteps; i++) {
+        const t = i / stemSteps;
+        const pt = curve.getPoint(t);
+        const col = t < 0.4 ? 0x265c2e : t < 0.75 ? 0x458f48 : 0x76bf6f;
+        addPoint(pt.x, pt.y, pt.z, col, 0.022);
+      }
+
+      const radialOut = new THREE.Vector3(tip.x, 0, tip.z).normalize();
+      if (radialOut.lengthSq() < 0.01) radialOut.set(1, 0, 0);
+
+      for (let b = 0; b < bellCount; b++) {
+        const frac = b / (bellCount - 1);
+        const t = 0.36 + frac * 0.62;
+        const attach = curve.getPoint(t);
+
+        const droopLen = 0.48 - frac * 0.16;
+        const bellPos = attach
+          .clone()
+          .addScaledVector(radialOut, droopLen)
+          .add(new THREE.Vector3(0, -0.26, 0));
+
+        const pedCurve = new THREE.QuadraticBezierCurve3(
+          attach,
+          attach.clone().addScaledVector(radialOut, droopLen * 0.65).add(new THREE.Vector3(0, 0.06, 0)),
+          bellPos
+        );
+        for (let p = 0; p <= 8; p++) {
+          const pp = pedCurve.getPoint(p / 8);
+          addPoint(pp.x, pp.y, pp.z, 0x6cb866, 0.012);
+        }
+
+        const bellScale = 1.05 - frac * 0.38;
+        const isBud = b >= bellCount - 2;
+        buildBell3D(bellPos.x, bellPos.y, bellPos.z, radialOut, bellScale, isBud);
+      }
+    }
+
+    // Assemble Full 3D Bouquet
+    function buildBouquet3D() {
+      const sprayCount = 7;
+      for (let i = 0; i < sprayCount; i++) {
+        const angle = (i / sprayCount) * Math.PI * 2 + 0.25;
+        const isCenter = i === 0;
+        const spread = isCenter ? 0.55 : 2.65 + (i % 2) * 0.55;
+        const heightTop = isCenter ? 4.45 : 3.25 + (i % 3) * 0.42;
+
+        const base = new THREE.Vector3(Math.cos(angle) * 0.18, -4.2, Math.sin(angle) * 0.18);
+        const ctrl = new THREE.Vector3(
+          Math.cos(angle) * (spread * 0.38),
+          0.35,
+          Math.sin(angle) * (spread * 0.38)
+        );
+        const tip = new THREE.Vector3(
+          Math.cos(angle) * spread,
+          heightTop,
+          Math.sin(angle) * spread
+        );
+
+        buildFlowerSpray3D(base, ctrl, tip, isCenter ? 8 : 7);
+      }
+
+      const leafCount = 6;
+      for (let l = 0; l < leafCount; l++) {
+        const angle = (l / leafCount) * Math.PI * 2;
+        const tall = l % 2 === 0;
+        const base = new THREE.Vector3(Math.cos(angle) * 0.22, -4.0, Math.sin(angle) * 0.22);
+        const mid = new THREE.Vector3(
+          Math.cos(angle) * (tall ? 2.1 : 2.4),
+          tall ? -0.3 : -1.1,
+          Math.sin(angle) * (tall ? 2.1 : 2.4)
+        );
+        const tip = new THREE.Vector3(
+          Math.cos(angle) * (tall ? 2.85 : 3.35),
+          tall ? 2.55 : 1.15,
+          Math.sin(angle) * (tall ? 2.85 : 3.35)
+        );
+        buildLeaf3D(base, mid, tip, tall ? 0.78 : 0.85);
+      }
+
+      // 3D Silk Ribbon Band & Bow Loops
+      const tieY = -2.95;
+      for (let r = 0; r < 48; r++) {
+        const a = (r / 48) * Math.PI * 2;
+        for (let h = -1; h <= 1; h++) {
+          addPoint(Math.cos(a) * 0.34, tieY + h * 0.08, Math.sin(a) * 0.34, 0xebf9ef, 0.015);
+        }
+      }
+      for (const side of [-1, 1]) {
+        for (let t = 0; t <= 28; t++) {
+          const a = (t / 28) * Math.PI * 2;
+          const lx = side * (0.34 + (1 - Math.cos(a)) * 0.42);
+          const ly = tieY + Math.sin(a) * 0.26;
+          const lz = 0.32 + Math.sin(a * 0.5) * 0.18;
+          addPoint(lx, ly, lz, 0xf2fff6, 0.015);
+        }
+        for (let k = 0; k <= 20; k++) {
+          const f = k / 20;
+          addPoint(
+            side * (0.25 + f * 0.55),
+            tieY - f * 1.15,
+            0.35 + Math.sin(f * 3) * 0.12,
+            0xe0f5e6,
+            0.015
+          );
+        }
+      }
+    }
+
+    buildBouquet3D();
+
+    const particleCount = positions.length / 3;
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+
+    const pointsMaterial = new THREE.PointsMaterial({
+      size: 0.14,
+      map: createGlowSprite(),
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.94,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+
+    const bouquetPoints = new THREE.Points(geometry, pointsMaterial);
+    scene.add(bouquetPoints);
+
+    // 4. Static 3D String-Art Point-Line Connections
+    const linePositions = [];
+    const lineColors = [];
+    const maxDist = 0.42;
+    const maxDistSq = maxDist * maxDist;
+
+    for (let i = 0; i < particleCount; i += 2) {
+      const idx1 = i * 3;
+      const x1 = positions[idx1];
+      const y1 = positions[idx1 + 1];
+      const z1 = positions[idx1 + 2];
+
+      const windowEnd = Math.min(i + 55, particleCount);
+      for (let j = i + 1; j < windowEnd; j += 2) {
+        const idx2 = j * 3;
+        const dx = x1 - positions[idx2];
+        if (Math.abs(dx) > maxDist) continue;
+        const dy = y1 - positions[idx2 + 1];
+        if (Math.abs(dy) > maxDist) continue;
+        const dz = z1 - positions[idx2 + 2];
+        if (Math.abs(dz) > maxDist) continue;
+
+        const distSq = dx * dx + dy * dy + dz * dz;
+        if (distSq < maxDistSq) {
+          const fade = 1 - Math.sqrt(distSq) / maxDist;
+
+          linePositions.push(x1, y1, z1, positions[idx2], positions[idx2 + 1], positions[idx2 + 2]);
+          lineColors.push(
+            colors[idx1] * fade,
+            colors[idx1 + 1] * fade,
+            colors[idx1 + 2] * fade,
+            colors[idx2] * fade,
+            colors[idx2 + 1] * fade,
+            colors[idx2 + 2] * fade
+          );
+        }
+      }
+    }
+
+    const lineGeometry = new THREE.BufferGeometry();
+    lineGeometry.setAttribute('position', new THREE.Float32BufferAttribute(linePositions, 3));
+    lineGeometry.setAttribute('color', new THREE.Float32BufferAttribute(lineColors, 3));
+
+    const lineMaterial = new THREE.LineBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.26,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const bouquetLines = new THREE.LineSegments(lineGeometry, lineMaterial);
+    scene.add(bouquetLines);
+
+    // Subtle background ambient dust
+    const dustCount = 260;
+    const dustPos = new Float32Array(dustCount * 3);
+    for (let i = 0; i < dustCount; i++) {
+      dustPos[i * 3] = (Math.random() - 0.5) * 32;
+      dustPos[i * 3 + 1] = (Math.random() - 0.5) * 24;
+      dustPos[i * 3 + 2] = (Math.random() - 0.5) * 32;
+    }
+    const dustGeo = new THREE.BufferGeometry();
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+    const dustMat = new THREE.PointsMaterial({
+      size: 0.08,
+      map: createGlowSprite(),
+      color: 0xbaf2c8,
+      transparent: true,
+      opacity: 0.35,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    const ambientDust = new THREE.Points(dustGeo, dustMat);
+    scene.add(ambientDust);
+
+    // 5. Free-Flight Keyboard Navigation
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+    });
+    window.addEventListener('keyup', (e) => {
+      keys[e.code] = false;
+    });
+
+    const forwardVec = new THREE.Vector3();
+    const rightVec = new THREE.Vector3();
+    const moveDelta = new THREE.Vector3();
+
+    function updateKeyboardFlight() {
+      const speed = 0.14;
+      moveDelta.set(0, 0, 0);
+
+      camera.getWorldDirection(forwardVec);
+      forwardVec.normalize();
+      rightVec.crossVectors(forwardVec, camera.up).normalize();
+
+      if (keys['KeyW'] || keys['ArrowUp']) moveDelta.addScaledVector(forwardVec, speed);
+      if (keys['KeyS'] || keys['ArrowDown']) moveDelta.addScaledVector(forwardVec, -speed);
+      if (keys['KeyD'] || keys['ArrowRight']) moveDelta.addScaledVector(rightVec, speed);
+      if (keys['KeyA'] || keys['ArrowLeft']) moveDelta.addScaledVector(rightVec, -speed);
+      if (keys['KeyE'] || keys['Space']) moveDelta.y += speed;
+      if (keys['KeyQ'] || keys['ShiftLeft']) moveDelta.y -= speed;
+
+      if (moveDelta.lengthSq() > 0) {
+        controls.autoRotate = false;
+        camera.position.add(moveDelta);
+        controls.target.add(moveDelta);
+      }
+    }
+
+    // 6. Render Loop
+    function animate() {
+      requestAnimationFrame(animate);
+      updateKeyboardFlight();
+      controls.update();
+      ambientDust.rotation.y += 0.0007;
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+  </script>
+</body>
+</html>
